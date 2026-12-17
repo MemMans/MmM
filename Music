@@ -1,0 +1,644 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VibeStream — Общий плейлист</title>
+    <!-- Telegram Web App SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome для иконок -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--tg-theme-bg-color, #0f172a);
+            color: var(--tg-theme-text-color, #f8fafc);
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: 90px;
+        }
+        .tg-card {
+            background-color: var(--tg-theme-secondary-bg-color, #1e293b);
+        }
+        .tg-btn {
+            background-color: var(--tg-theme-button-color, #3b82f6);
+            color: var(--tg-theme-button-text-color, #ffffff);
+        }
+        .tg-hint {
+            color: var(--tg-theme-hint-color, #94a3b8);
+        }
+        .glass-nav {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        /* Анимация эквалайзера */
+        @keyframes barBounce {
+            0%, 100% { height: 4px; }
+            50% { height: 16px; }
+        }
+        .eq-bar {
+            width: 3px;
+            border-radius: 9999px;
+            animation: barBounce 0.8s ease-in-out infinite;
+        }
+        .eq-bar:nth-child(2) { animation-delay: 0.2s; }
+        .eq-bar:nth-child(3) { animation-delay: 0.4s; }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- Верхняя шапка -->
+    <header class="sticky top-0 z-30 glass-nav px-4 py-3 flex items-center justify-between border-b border-white/5">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-500 to-purple-500 flex items-center justify-center shadow-lg">
+                <i class="fa-solid fa-music text-white text-sm"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-base leading-tight">VibeStream</h1>
+                <p class="text-[11px] tg-hint" id="online-status">Синхронизация...</p>
+            </div>
+        </div>
+        <button onclick="openAddModal()" class="tg-btn px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md active:scale-95 transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Добавить</span>
+        </button>
+    </header>
+
+    <!-- Контейнер вкладок -->
+    <main class="max-w-lg mx-auto px-4 pt-4 pb-6">
+
+        <!-- ВКЛАДКА 1: ОБЩАЯ ЛЕНТА ТРЕКОВ -->
+        <section id="tab-feed" class="space-y-4">
+            <!-- Баннер -->
+            <div class="rounded-2xl p-4 bg-gradient-to-r from-indigo-600/90 to-blue-600/90 text-white shadow-lg relative overflow-hidden">
+                <div class="relative z-10">
+                    <span class="inline-block px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-semibold uppercase tracking-wider mb-1">Общий эфир</span>
+                    <h2 class="text-lg font-bold leading-snug">Закинь свой трек в ленту</h2>
+                    <p class="text-xs text-blue-100 mt-0.5">Его сразу увидят и смогут послушать все участники.</p>
+                </div>
+                <i class="fa-solid fa-compact-disc absolute -right-4 -bottom-4 text-7xl text-white/10 animate-spin" style="animation-duration: 12s;"></i>
+            </div>
+
+            <!-- Поиск по трекам -->
+
+
+<div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                <input id="search-input" type="text" oninput="renderTracks()" placeholder="Поиск по названию, автору или нику..."
+                    class="w-full tg-card pl-10 pr-4 py-2.5 rounded-xl text-sm outline-none border border-white/5 focus:border-blue-500 transition placeholder:text-slate-500">
+            </div>
+
+            <!-- Список песен -->
+            <div id="tracks-container" class="space-y-3">
+                <div class="text-center py-10 tg-hint text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 block"></i>
+                    Загружаем общий плейлист...
+                </div>
+            </div>
+        </section>
+
+        <!-- ВКЛАДКА 2: ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ -->
+        <section id="tab-profile" class="hidden space-y-5">
+            <div class="tg-card rounded-2xl p-6 text-center border border-white/5 shadow-lg">
+                <div id="profile-avatar" class="w-20 h-20 mx-auto rounded-full bg-gradient-to-tr from-purple-500 to-blue-500 flex items-center justify-center text-2xl font-bold text-white shadow-xl mb-3">
+                    ?
+                </div>
+                <h2 id="profile-name" class="text-xl font-bold">Загрузка...</h2>
+                <p id="profile-username" class="text-sm tg-hint mt-0.5">@user</p>
+                <div class="mt-4 pt-4 border-t border-white/10 grid grid-cols-2 gap-4">
+                    <div>
+                        <div id="stat-my-tracks" class="text-2xl font-bold text-blue-400">0</div>
+                        <div class="text-xs tg-hint">Моих треков</div>
+                    </div>
+                    <div>
+                        <div id="stat-total-likes" class="text-2xl font-bold text-pink-400">0</div>
+                        <div class="text-xs tg-hint">Лайков собрано</div>
+                    </div>
+                </div>
+                <div class="mt-4 text-[10px] tg-hint break-all bg-black/20 p-2 rounded-lg">
+                    ID: <span id="profile-uid">—</span>
+                </div>
+            </div>
+
+            <!-- Мои загруженные треки -->
+            <div>
+                <h3 class="font-semibold text-sm mb-3 px-1">Мои добавленные песни</h3>
+                <div id="my-tracks-container" class="space-y-3">
+                    <p class="text-xs tg-hint text-center py-6">Вы ещё не добавили ни одной песни.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- МИНИ-ПЛЕЕР (показывается при воспроизведении) -->
+    <div id="mini-player" class="hidden fixed bottom-[72px] left-3 right-3 max-w-lg mx-auto z-30 tg-card rounded-2xl p-3 shadow-2xl border border-white/10 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center shrink-0">
+                <div id="eq-animation" class="flex items-end gap-0.5 h-4">
+                    <span class="eq-bar bg-blue-400"></span>
+                    <span class="eq-bar bg-purple-400"></span>
+                    <span class="eq-bar bg-blue-400"></span>
+                </div>
+            </div>
+            <div class="min-w-0">
+                <div id="player-title" class="text-sm font-semibold truncate">Название</div>
+                <div id="player-artist" class="text-xs tg-hint truncate">Исполнитель</div>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <button onclick="togglePlay()" id="player-play-btn" class="w-9 h-9 rounded-full tg-btn flex items-center justify-center shadow">
+                <i class="fa-solid fa-pause text-xs"></i>
+            </button>
+            <button onclick="closePlayer()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center tg-hint">
+                <i class="fa-
+
+
+solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- НИЖНЕЕ МЕНЮ НАВИГАЦИИ -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 glass-nav px-6 py-2.5">
+        <div class="max-w-lg mx-auto flex items-center justify-around">
+            <button onclick="switchTab('feed')" id="nav-feed" class="flex flex-col items-center gap-1 text-blue-400 transition w-24">
+                <i class="fa-solid fa-compass text-lg"></i>
+                <span class="text-[11px] font-medium">Общая лента</span>
+            </button>
+            <button onclick="openAddModal()" class="-mt-6 w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-500 to-purple-500 text-white shadow-lg shadow-blue-500/30 flex items-center justify-center active:scale-95 transition">
+                <i class="fa-solid fa-plus text-lg"></i>
+            </button>
+            <button onclick="switchTab('profile')" id="nav-profile" class="flex flex-col items-center gap-1 tg-hint transition w-24">
+                <i class="fa-solid fa-user text-lg"></i>
+                <span class="text-[11px] font-medium">Профиль</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- МОДАЛЬНОЕ ОКНО ДОБАВЛЕНИЯ ПЕСНИ -->
+    <div id="add-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="w-full max-w-md tg-card rounded-t-3xl sm:rounded-3xl p-5 border border-white/10 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold">Добавить песню</h3>
+                <button onclick="closeAddModal()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center tg-hint">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="add-track-form" class="space-y-3">
+                <div>
+                    <label class="block text-xs tg-hint mb-1">Название трека *</label>
+                    <input id="track-title" required type="text" placeholder="Например: Blinding Lights"
+                        class="w-full bg-black/20 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs tg-hint mb-1">Исполнитель *</label>
+                    <input id="track-artist" required type="text" placeholder="Например: The Weeknd"
+                        class="w-full bg-black/20 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs tg-hint mb-1">Ссылка на MP3 / аудио (необязательно)</label>
+                    <input id="track-url" type="url" placeholder="https://example.com/song.mp3"
+                        class="w-full bg-black/20 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-blue-500">
+                    <p class="text-[10px] tg-hint mt-1">Если оставить пустым, песня всё равно добавится в общую ленту.</p>
+                </div>
+                <button type="submit" id="submit-track-btn" class="w-full tg-btn py-3 rounded-xl font-semibold text-sm shadow-lg active:scale-[0.98] transition mt-2">
+                    Опубликовать для всех
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-medium shadow-xl border border-white/10">
+        Сообщение
+    </div>
+
+    <!-- Скрытый HTML5 Audio плеер -->
+    <audio id="audio-element" crossorigin="anonymous"></audio>
+
+    <!-- ЛОГИКА ПРИЛОЖЕНИЯ И ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        impor
+Example Domain
+example.com
+
+
+t { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 1. Инициализация Telegram Web App
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+        }
+
+        // Данные текущего пользователя из Telegram (или гостевой профиль для браузера)
+        const tgUser = tg?.initDataUnsafe?.user;
+        const currentUserProfile = {
+            name: tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : 'Гость',
+            username: tgUser?.username ? `@${tgUser.username}` : '@guest_user',
+            photoUrl: tgUser?.photo_url || null
+        };
+
+        // Состояние приложения
+        let db = null;
+        let auth = null;
+        let currentUserId = null;
+        let appId = typeof __app_id !== 'undefined' ? __app_id : 'default-music-app';
+        let allTracks = [];
+        let currentTrack = null;
+        let isPlaying = false;
+        const audioEl = document.getElementById('audio-element');
+
+        // 2. Вспомогательные функции UI
+        window.showToast = function(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2600);
+        };
+
+        window.switchTab = function(tab) {
+            const feedSec = document.getElementById('tab-feed');
+            const profileSec = document.getElementById('tab-profile');
+            const navFeed = document.getElementById('nav-feed');
+            const navProfile = document.getElementById('nav-profile');
+
+            if (tab === 'feed') {
+                feedSec.classList.remove('hidden');
+                profileSec.classList.add('hidden');
+                navFeed.classList.add('text-blue-400');
+                navFeed.classList.remove('tg-hint');
+                navProfile.classList.remove('text-blue-400');
+                navProfile.classList.add('tg-hint');
+            } else {
+                feedSec.classList.add('hidden');
+                profileSec.classList.remove('hidden');
+                navProfile.classList.add('text-blue-400');
+                navProfile.classList.remove('tg-hint');
+                navFeed.classList.remove('text-blue-400');
+                navFeed.classList.add('tg-hint');
+                renderProfile();
+            }
+        };
+
+        window.openAddModal = function() {
+            document.getElementById('add-modal').classList.remove('hidden');
+        };
+
+        window.closeAddModal = function() {
+            document.getElementById('add-modal').classList.add('hidden');
+            document.getElementById('add-track-form').reset();
+        };
+
+        // 3. Обновление профиля в интерфейсе
+        function renderProfile() {
+            document.getElementById('profile-name').textContent = currentUserProfile.name;
+            document.getElementById('profile-username').textContent = currentUserProfile.username;
+            document.getElementById('profile-uid').textContent = currentUserId || 'offline';
+
+            const avatarEl = document.getElementById('profile-avatar');
+            if (currentUserProfile.photoUrl) {
+                avatarEl.innerHTML = `<img src="${currentUserProfile.photoUrl}" class="w-full h-full object-cover rounded-full" onerror="this.remove()">`;
+            } else {
+                avatarEl.textContent = currentUserProfile.name.charAt(0).toUpperCase();
+            }
+
+            const myTracks = allTracks.filter(t => t.authorId === currentUserId);
+            const totalLikes = myTracks.reduce((sum, t) => sum + (t.likes?.length || 0), 0);
+
+            document.getElementById('stat-my-tracks').textContent = myTracks.length;
+
+
+document.getElementById('stat-total-likes').textContent = totalLikes;
+
+            const container = document.getElementById('my-tracks-container');
+            if (myTracks.length === 0) {
+                container.innerHTML = `<p class="text-xs tg-hint text-center py-6 tg-card rounded-2xl border border-white/5">Вы ещё не добавили ни одной песни.</p>`;
+                return;
+            }
+            container.innerHTML = myTracks.map(track => buildTrackCardHTML(track, true)).join('');
+        }
+
+        // 4. Генерация карточки трека
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '''
+            })[m]);
+        }
+
+        function buildTrackCardHTML(track, showDelete = false) {
+            const likes = Array.isArray(track.likes) ? track.likes : [];
+            const isLiked = currentUserId && likes.includes(currentUserId);
+            const isActive = currentTrack && currentTrack.id === track.id;
+
+            return `
+                <div class="tg-card rounded-2xl p-3.5 border ${isActive ? 'border-blue-500/60' : 'border-white/5'} flex items-center gap-3 transition shadow-sm">
+                    <button onclick="playTrack('${track.id}')" class="w-11 h-11 rounded-xl shrink-0 flex items-center justify-center transition ${isActive ? 'bg-blue-500 text-white' : 'bg-white/10 text-blue-400 hover:bg-white/20'}">
+                        <i class="fa-solid ${isActive && isPlaying ? 'fa-pause' : 'fa-play'} text-sm"></i>
+                    </button>
+                    <div class="min-w-0 flex-1">
+                        <h4 class="font-semibold text-sm truncate">${escapeHTML(track.title)}</h4>
+                        <p class="text-xs tg-hint truncate">${escapeHTML(track.artist)}</p>
+                        <div class="flex items-center gap-2 mt-1 text-[10px] tg-hint">
+                            <span class="px-1.5 py-0.5 rounded bg-white/5 truncate max-w-[140px]">
+                                <i class="fa-regular fa-user mr-1"></i>${escapeHTML(track.authorName)}
+                            </span>
+                            ${track.url ? '<span class="text-emerald-400"><i class="fa-solid fa-headphones mr-0.5"></i>MP3</span>' : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="toggleLike('${track.id}')" class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 flex items-center gap-1 text-xs transition">
+                            <i class="fa-${isLiked ? 'solid' : 'regular'} fa-heart ${isLiked ? 'text-pink-500' : 'tg-hint'}"></i>
+                            <span>${likes.length}</span>
+                        </button>
+                        ${showDelete ? `
+                        <button onclick="deleteTrack('${track.id}')" class="w-8 h-8 rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center transition" title="Удалить">
+                            <i class="fa-solid fa-trash text-xs"></i>
+                        </button>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        window.renderTracks = function() {
+            const container = document.getElementById('tracks-container');
+            const query = (document.getElementById('search-input').value || '').toLowerCase().trim();
+
+            const filtered = allTracks.filter(t =>
+                !query ||
+                (t.title || '').toLowerCase().includes(query) ||
+                (t.artist || '').toLowerCase().includes(query) ||
+                (t.authorName || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 tg-hint text-sm tg-card rounded-2xl border border-white/5">
+                        <i class=
+
+
+"fa-solid fa-record-vinyl text-2xl mb-2 block opacity-50"></i>
+                        Пока нет треков. Будь первым, кто добавит песню!
+                    </div>`;
+                return;
+            }
+            container.innerHTML = filtered.map(t => buildTrackCardHTML(t, false)).join('');
+        };
+
+        // 5. Плеер
+        window.playTrack = function(trackId) {
+            const track = allTracks.find(t => t.id === trackId);
+            if (!track) return;
+
+            if (currentTrack && currentTrack.id === trackId) {
+                window.togglePlay();
+                return;
+            }
+
+            currentTrack = track;
+            document.getElementById('player-title').textContent = track.title;
+            document.getElementById('player-artist').textContent = track.artist;
+            document.getElementById('mini-player').classList.remove('hidden');
+
+            if (track.url) {
+                audioEl.src = track.url;
+                audioEl.play().then(() => {
+                    isPlaying = true;
+                    updatePlayerUI();
+                }).catch(() => {
+                    isPlaying = false;
+                    updatePlayerUI();
+                    window.showToast('Не удалось воспроизвести ссылку напрямую');
+                });
+            } else {
+                audioEl.pause();
+                audioEl.src = '';
+                isPlaying = false;
+                updatePlayerUI();
+                window.showToast('У этого трека нет прямой ссылки на MP3');
+            }
+            renderTracks();
+        };
+
+        window.togglePlay = function() {
+            if (!currentTrack) return;
+            if (!currentTrack.url) {
+                window.showToast('К треку не прикреплён аудиофайл');
+                return;
+            }
+            if (isPlaying) {
+                audioEl.pause();
+                isPlaying = false;
+            } else {
+                audioEl.play().catch(() => {});
+                isPlaying = true;
+            }
+            updatePlayerUI();
+            renderTracks();
+        };
+
+        window.closePlayer = function() {
+            audioEl.pause();
+            isPlaying = false;
+            currentTrack = null;
+            document.getElementById('mini-player').classList.add('hidden');
+            renderTracks();
+        };
+
+        function updatePlayerUI() {
+            const btn = document.getElementById('player-play-btn');
+            const eq = document.getElementById('eq-animation');
+            btn.innerHTML = `<i class="fa-solid ${isPlaying ? 'fa-pause' : 'fa-play'} text-xs"></i>`;
+            eq.style.opacity = isPlaying ? '1' : '0.3';
+        }
+
+        audioEl.addEventListener('ended', () => {
+            isPlaying = false;
+            updatePlayerUI();
+            renderTracks();
+        });
+
+        // 6. Работа с базой данных (Облачная синхронизация для всех пользователей)
+        async function initCloudBackend() {
+            try {
+                const statusEl = document.getElementById('online-status');
+                if (typeof __firebase_config === 'undefined') {
+                    statusEl.textContent = 'Демо-режим (без сервера)';
+                    currentUserId = 'demo-' + Math.random().toString(36).slice(2, 8);
+                    allTracks = [
+                        {
+                            id: 'demo1',
+                            title: 'Midnight City',
+                            artist: 'M83',
+                            authorName: 'Alex (@alex)',
+                            authorId: 'other1',
+                            url: '',
+                            likes: ['u1', 'u2'],
+                            createdAt: Date.now()
+                        },
+                        {
+                            id: 'demo2',
+                            title: 'Группа крови',
+                            artist: 'Кино',
+                            authorName: 'Мария (@maria)',
+                            authorId: 'other2',
+
+
+url: '',
+                            likes: ['u1'],
+                            createdAt: Date.now() - 10000
+                        }
+                    ];
+                    renderTracks();
+                    renderProfile();
+                    return;
+                }
+
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // Обязательная авторизация до запросов
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                currentUserId = auth.currentUser?.uid || crypto.randomUUID();
+                statusEl.textContent = 'В сети • Общий эфир';
+
+                // Подписка на общую коллекцию песен в реальном времени
+                const tracksCol = collection(db, 'artifacts', appId, 'public', 'data', 'tracks');
+                onSnapshot(tracksCol, (snapshot) => {
+                    const loaded = [];
+                    snapshot.forEach(docSnap => {
+                        loaded.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    // Сортировка в памяти (новые сверху)
+                    loaded.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    allTracks = loaded;
+                    renderTracks();
+                    if (!document.getElementById('tab-profile').classList.contains('hidden')) {
+                        renderProfile();
+                    }
+                }, (error) => {
+                    console.error('Ошибка синхронизации:', error);
+                    statusEl.textContent = 'Ошибка соединения';
+                });
+
+                renderProfile();
+            } catch (err) {
+                console.error('Ошибка инициализации:', err);
+                document.getElementById('online-status').textContent = 'Автономный режим';
+            }
+        }
+
+        // Добавление новой песни
+        document.getElementById('add-track-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('track-title').value.trim();
+            const artist = document.getElementById('track-artist').value.trim();
+            const url = document.getElementById('track-url').value.trim();
+            const submitBtn = document.getElementById('submit-track-btn');
+
+            if (!title || !artist) return;
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Публикуем...';
+
+            const newTrackData = {
+                title,
+                artist,
+                url: url || '',
+                authorId: currentUserId || 'anon',
+                authorName: currentUserProfile.name,
+                authorUsername: currentUserProfile.username,
+                likes: [],
+                createdAt: Date.now()
+            };
+
+            try {
+                if (db && auth?.currentUser) {
+                    const tracksCol = collection(db, 'artifacts', appId, 'public', 'data', 'tracks');
+                    await addDoc(tracksCol, newTrackData);
+                } else {
+                    allTracks.unshift({ id: 'local-' + Date.now(), ...newTrackData });
+                    renderTracks();
+                    renderProfile();
+                }
+                window.closeAddModal();
+                window.showToast('Песня добавлена в общую ленту!');
+            } catch (err) {
+                console.error('Ошибка добавления:', err);
+                window.showToast('Не удалось добавить песню');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Опубликовать для всех';
+            }
+        });
+
+
+// Лайк / снятие лайка
+        window.toggleLike = async function(trackId) {
+            if (!currentUserId) return;
+            const track = allTracks.find(t => t.id === trackId);
+            if (!track) return;
+
+            const likes = Array.isArray(track.likes) ? track.likes : [];
+            const alreadyLiked = likes.includes(currentUserId);
+
+            if (db && auth?.currentUser) {
+                try {
+                    const trackRef = doc(db, 'artifacts', appId, 'public', 'data', 'tracks', trackId);
+                    await updateDoc(trackRef, {
+                        likes: alreadyLiked ? arrayRemove(currentUserId) : arrayUnion(currentUserId)
+                    });
+                } catch (err) {
+                    console.error('Ошибка лайка:', err);
+                }
+            } else {
+                track.likes = alreadyLiked
+                    ? likes.filter(id => id !== currentUserId)
+                    : [...likes, currentUserId];
+                renderTracks();
+                renderProfile();
+            }
+        };
+
+        // Удаление своей песни
+        window.deleteTrack = async function(trackId) {
+            if (db && auth?.currentUser) {
+                try {
+                    const trackRef = doc(db, 'artifacts', appId, 'public', 'data', 'tracks', trackId);
+                    await deleteDoc(trackRef);
+                    window.showToast('Песня удалена');
+                } catch (err) {
+                    console.error('Ошибка удаления:', err);
+                    window.showToast('Не удалось удалить');
+                }
+            } else {
+                allTracks = allTracks.filter(t => t.id !== trackId);
+                renderTracks();
+                renderProfile();
+                window.showToast('Песня удалена');
+            }
+        };
+
+        // Запуск
+        initCloudBackend();
+    </script>
+</body>
+</html>
+```
